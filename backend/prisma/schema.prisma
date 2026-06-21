@@ -1,0 +1,268 @@
+// FreshVeg Connect — Prisma schema
+// PostgreSQL. Only Cloudinary URLs/public IDs are stored; no binary blobs.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─────────────────────────── Enums ───────────────────────────
+
+enum Role {
+  CUSTOMER
+  STAFF
+  ADMIN
+}
+
+enum VegetableCategory {
+  LEAFY
+  ROOT
+  FRUIT
+  HERB
+  OTHER
+}
+
+enum OrderType {
+  TEXT
+  VOICE
+  PHOTO
+}
+
+enum OrderChannel {
+  ONLINE
+  POS
+}
+
+enum OrderStatus {
+  SUBMITTED
+  VIEWED
+  APPROVED
+  PREPARING
+  OUT_FOR_DELIVERY
+  DELIVERED
+  CANCELLED
+}
+
+enum AttachmentKind {
+  IMAGE
+  AUDIO
+}
+
+enum PaymentMethod {
+  CASH
+  CARD
+  UPI
+}
+
+// ─────────────────────────── Models ──────────────────────────
+
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  passwordHash String   @map("password_hash")
+  name         String
+  phone        String?
+  role         Role     @default(CUSTOMER)
+  address      String?
+  avatarUrl    String?  @map("avatar_url")
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  orders        Order[]
+  notifications Notification[]
+  refreshTokens RefreshToken[]
+  auditLogs     AuditLog[]      @relation("ActorAuditLogs")
+  trackingActs  OrderTracking[] @relation("TrackingActor")
+  salesAsCashier  Sale[]        @relation("CashierSales")
+  salesAsCustomer Sale[]        @relation("CustomerSales")
+
+  @@index([role])
+  @@map("users")
+}
+
+model Vegetable {
+  id                 String            @id @default(uuid())
+  name               String
+  slug               String            @unique
+  category           VegetableCategory @default(OTHER)
+  price              Decimal           @db.Decimal(10, 2)
+  unit               String            @default("kg")
+  stockQty           Decimal           @default(0) @map("stock_qty") @db.Decimal(10, 2)
+  lowStockThreshold  Decimal           @default(5) @map("low_stock_threshold") @db.Decimal(10, 2)
+  imageUrl           String?           @map("image_url")
+  imagePublicId      String?           @map("image_public_id")
+  isActive           Boolean           @default(true) @map("is_active")
+  createdAt          DateTime          @default(now()) @map("created_at")
+  updatedAt          DateTime          @updatedAt @map("updated_at")
+
+  orderItems  OrderItem[]
+  saleItems   SaleItem[]
+  attachments Attachment[]
+
+  @@index([category])
+  @@index([isActive])
+  @@map("vegetables")
+}
+
+model Order {
+  id              String       @id @default(uuid())
+  orderNumber     String       @unique @map("order_number")
+  customerId      String       @map("customer_id")
+  type            OrderType    @default(TEXT)
+  status          OrderStatus  @default(SUBMITTED)
+  channel         OrderChannel @default(ONLINE)
+  notes           String?
+  subtotal        Decimal      @default(0) @db.Decimal(10, 2)
+  total           Decimal      @default(0) @db.Decimal(10, 2)
+  deliveryAddress String?      @map("delivery_address")
+  createdAt       DateTime     @default(now()) @map("created_at")
+  updatedAt       DateTime     @updatedAt @map("updated_at")
+
+  customer    User            @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  items       OrderItem[]
+  attachments Attachment[]
+  tracking    OrderTracking[]
+
+  @@index([customerId])
+  @@index([status])
+  @@index([type])
+  @@map("orders")
+}
+
+model OrderItem {
+  id           String   @id @default(uuid())
+  orderId      String   @map("order_id")
+  vegetableId  String?  @map("vegetable_id")
+  nameSnapshot String   @map("name_snapshot")
+  quantity     Decimal  @db.Decimal(10, 2)
+  unitPrice    Decimal  @map("unit_price") @db.Decimal(10, 2)
+  lineTotal    Decimal  @map("line_total") @db.Decimal(10, 2)
+
+  order     Order      @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  vegetable Vegetable? @relation(fields: [vegetableId], references: [id], onDelete: SetNull)
+
+  @@index([orderId])
+  @@map("order_items")
+}
+
+model Attachment {
+  id          String         @id @default(uuid())
+  orderId     String?        @map("order_id")
+  vegetableId String?        @map("vegetable_id")
+  kind        AttachmentKind
+  url         String
+  publicId    String         @map("public_id")
+  format      String?
+  bytes       Int?
+  width       Int?
+  height      Int?
+  duration    Float?
+  createdAt   DateTime       @default(now()) @map("created_at")
+
+  order     Order?     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  vegetable Vegetable? @relation(fields: [vegetableId], references: [id], onDelete: Cascade)
+
+  @@index([orderId])
+  @@index([vegetableId])
+  @@map("attachments")
+}
+
+model OrderTracking {
+  id        String      @id @default(uuid())
+  orderId   String      @map("order_id")
+  status    OrderStatus
+  note      String?
+  actorId   String?     @map("actor_id")
+  createdAt DateTime    @default(now()) @map("created_at")
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  actor User? @relation("TrackingActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([orderId])
+  @@map("order_tracking")
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  userId    String   @map("user_id")
+  type      String
+  title     String
+  body      String?
+  data      Json?
+  isRead    Boolean  @default(false) @map("is_read")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead])
+  @@map("notifications")
+}
+
+model Sale {
+  id            String        @id @default(uuid())
+  saleNumber    String        @unique @map("sale_number")
+  cashierId     String        @map("cashier_id")
+  customerId    String?       @map("customer_id")
+  paymentMethod PaymentMethod @default(CASH) @map("payment_method")
+  subtotal      Decimal       @db.Decimal(10, 2)
+  tax           Decimal       @default(0) @db.Decimal(10, 2)
+  total         Decimal       @db.Decimal(10, 2)
+  createdAt     DateTime      @default(now()) @map("created_at")
+
+  cashier  User       @relation("CashierSales", fields: [cashierId], references: [id])
+  customer User?      @relation("CustomerSales", fields: [customerId], references: [id], onDelete: SetNull)
+  items    SaleItem[]
+
+  @@index([cashierId])
+  @@map("sales")
+}
+
+model SaleItem {
+  id          String  @id @default(uuid())
+  saleId      String  @map("sale_id")
+  vegetableId String  @map("vegetable_id")
+  quantity    Decimal @db.Decimal(10, 2)
+  unitPrice   Decimal @map("unit_price") @db.Decimal(10, 2)
+  lineTotal   Decimal @map("line_total") @db.Decimal(10, 2)
+
+  sale      Sale      @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  vegetable Vegetable @relation(fields: [vegetableId], references: [id])
+
+  @@index([saleId])
+  @@map("sale_items")
+}
+
+model RefreshToken {
+  id        String    @id @default(uuid())
+  userId    String    @map("user_id")
+  tokenHash String    @unique @map("token_hash")
+  expiresAt DateTime  @map("expires_at")
+  revokedAt DateTime? @map("revoked_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("refresh_tokens")
+}
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  actorId   String?  @map("actor_id")
+  action    String
+  entity    String
+  entityId  String?  @map("entity_id")
+  metadata  Json?
+  ip        String?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  actor User? @relation("ActorAuditLogs", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([entity, entityId])
+  @@map("audit_logs")
+}
