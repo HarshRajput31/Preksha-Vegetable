@@ -2,20 +2,26 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Loader2 } from 'lucide-react';
-import { AppShell } from '@/components/app-shell';
+import { Camera, ChevronRight, FileText, Loader2, Mic } from 'lucide-react';
+import { CustomerShell } from '@/components/customer-shell';
 import { Card, CardContent } from '@/components/ui/card';
 import { OrderStatusBadge } from '@/components/order-status-badge';
 import { useCustomerOrderEvents } from '@/hooks/use-order-events';
 import { orderService } from '@/lib/services';
 import { formatCurrency, formatDateTime } from '@/lib/utils';
-import type { Order } from '@/lib/types';
+import type { Order, OrderType } from '@/lib/types';
+
+const TYPE_ICON: Record<OrderType, React.ElementType> = {
+  TEXT: FileText,
+  VOICE: Mic,
+  PHOTO: Camera,
+};
 
 export default function OrdersPage() {
   return (
-    <AppShell roles={['CUSTOMER', 'STAFF', 'ADMIN']}>
+    <CustomerShell>
       <OrdersList />
-    </AppShell>
+    </CustomerShell>
   );
 }
 
@@ -46,29 +52,35 @@ function OrdersList() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-bold">My Orders</h1>
+      <h1 className="text-xl font-bold">My Orders</h1>
       {orders.length === 0 ? (
         <p className="text-muted-foreground">No orders yet.</p>
       ) : (
         <div className="space-y-2">
-          {orders.map((o) => (
-            <Link key={o.id} href={`/orders/${o.id}`}>
-              <Card className="transition-colors hover:bg-accent">
-                <CardContent className="flex items-center justify-between p-4">
-                  <div>
-                    <p className="font-medium">{o.orderNumber}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {o.type} · {o.items.length} item(s) · {formatDateTime(o.createdAt)}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <span className="text-sm font-semibold">{formatCurrency(o.total)}</span>
-                    <OrderStatusBadge status={o.status} />
-                  </div>
-                </CardContent>
-              </Card>
-            </Link>
-          ))}
+          {orders.map((o) => {
+            const Icon = TYPE_ICON[o.type];
+            return (
+              <Link key={o.id} href={`/orders/${o.id}`}>
+                <Card className="transition-colors hover:bg-accent">
+                  <CardContent className="flex items-center gap-3 p-3">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                      <Icon className="h-5 w-5" />
+                    </div>
+                    <div className="flex-1">
+                      <p className="text-sm font-medium">{o.orderNumber}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {o.items.length || o.attachments.length} item(s) · {formatDateTime(o.createdAt)}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <OrderStatusBadge status={o.status} />
+                      <ChevronRight className="h-4 w-4 text-muted-foreground" />
+                    </div>
+                  </CardContent>
+                </Card>
+              </Link>
+            );
+          })}
         </div>
       )}
     </div>

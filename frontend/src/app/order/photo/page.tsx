@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Camera, Loader2, Upload, X } from 'lucide-react';
 import { toast } from 'sonner';
-import { AppShell } from '@/components/app-shell';
+import { CustomerShell } from '@/components/customer-shell';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
@@ -13,9 +13,9 @@ import { apiErrorMessage } from '@/lib/api';
 
 export default function PhotoOrderPage() {
   return (
-    <AppShell roles={['CUSTOMER', 'STAFF', 'ADMIN']}>
+    <CustomerShell roles={['CUSTOMER', 'STAFF', 'ADMIN']}>
       <PhotoOrder />
-    </AppShell>
+    </CustomerShell>
   );
 }
 

@@ -1,25 +1,26 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { Loader2 } from 'lucide-react';
+import { Bell, CheckCheck, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
-import { AppShell } from '@/components/app-shell';
-import { Card, CardContent } from '@/components/ui/card';
+import { AdminShell } from '@/components/admin-shell';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { useAdminOrderEvents } from '@/hooks/use-order-events';
+import { useNotifications } from '@/hooks/use-notifications';
 import { adminService } from '@/lib/services';
 import { apiErrorMessage } from '@/lib/api';
-import { formatDateTime } from '@/lib/utils';
+import { cn, formatDateTime } from '@/lib/utils';
 import type { Role, User } from '@/lib/types';
 
 const ROLES: Role[] = ['CUSTOMER', 'STAFF', 'ADMIN'];
 
 export default function CustomersPage() {
   return (
-    <AppShell roles={['ADMIN']}>
+    <AdminShell title="Customer & Notification" roles={['ADMIN']}>
       <Customers />
-    </AppShell>
+    </AdminShell>
   );
 }
 
@@ -72,9 +73,11 @@ function Customers() {
   }
 
   return (
-    <div className="space-y-4">
-      <h1 className="text-2xl font-bold">Customers & Users</h1>
+    <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
       <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Customers</CardTitle>
+        </CardHeader>
         <CardContent className="p-0">
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
@@ -123,6 +126,51 @@ function Customers() {
           </div>
         </CardContent>
       </Card>
+
+      <NotificationPanel />
     </div>
+  );
+}
+
+/** Live notification center beside the customer table (matches the design). */
+function NotificationPanel() {
+  const { items, unread, markAllRead, markRead } = useNotifications();
+  return (
+    <Card className="h-fit">
+      <CardHeader className="flex-row items-center justify-between space-y-0">
+        <CardTitle className="flex items-center gap-2 text-base">
+          <Bell className="h-4 w-4" /> Notification Center
+          {unread > 0 && <Badge variant="destructive">{unread}</Badge>}
+        </CardTitle>
+        {unread > 0 && (
+          <Button variant="ghost" size="sm" onClick={() => void markAllRead()}>
+            <CheckCheck className="h-4 w-4" />
+          </Button>
+        )}
+      </CardHeader>
+      <CardContent className="space-y-2">
+        {items.length === 0 ? (
+          <p className="py-6 text-center text-sm text-muted-foreground">No notifications yet</p>
+        ) : (
+          items.slice(0, 12).map((n) => (
+            <button
+              key={n.id}
+              onClick={() => void markRead(n.id)}
+              className={cn(
+                'flex w-full flex-col items-start gap-0.5 rounded-md border p-2.5 text-left transition-colors hover:bg-accent',
+                !n.isRead && 'border-primary/40 bg-primary/5',
+              )}
+            >
+              <div className="flex w-full items-center justify-between">
+                <span className="text-sm font-medium">{n.title}</span>
+                {!n.isRead && <span className="h-2 w-2 rounded-full bg-primary" />}
+              </div>
+              {n.body && <span className="text-xs text-muted-foreground">{n.body}</span>}
+              <span className="text-[10px] text-muted-foreground">{formatDateTime(n.createdAt)}</span>
+            </button>
+          ))
+        )}
+      </CardContent>
+    </Card>
   );
 }

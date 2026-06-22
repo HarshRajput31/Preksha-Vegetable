@@ -2,130 +2,169 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Camera, Mic, ShoppingBasket } from 'lucide-react';
+import { Bell, Camera, ChevronRight, Mic, Search } from 'lucide-react';
 import { toast } from 'sonner';
-import { AppShell } from '@/components/app-shell';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
+import { CustomerShell } from '@/components/customer-shell';
+import { Card, CardContent } from '@/components/ui/card';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { OrderStatusBadge } from '@/components/order-status-badge';
+import { VegetableCard } from '@/components/vegetable-card';
 import { useAuth } from '@/providers/auth-provider';
+import { useNotifications } from '@/hooks/use-notifications';
 import { useCustomerOrderEvents } from '@/hooks/use-order-events';
-import { orderService } from '@/lib/services';
+import { orderService, vegetableService } from '@/lib/services';
+import { useCart } from '@/lib/cart-store';
 import { formatCurrency, formatDateTime } from '@/lib/utils';
-import type { Order } from '@/lib/types';
+import type { Order, Vegetable } from '@/lib/types';
 
 export default function DashboardPage() {
   return (
-    <AppShell roles={['CUSTOMER']}>
-      <CustomerDashboard />
-    </AppShell>
+    <CustomerShell roles={['CUSTOMER']}>
+      <CustomerHome />
+    </CustomerShell>
   );
 }
 
-function CustomerDashboard() {
+function CustomerHome() {
   const { user } = useAuth();
-  const [summary, setSummary] = useState<{
-    totalOrders: number;
-    activeOrders: number;
-    recentOrders: Order[];
-  }>({ totalOrders: 0, activeOrders: 0, recentOrders: [] });
+  const cart = useCart();
+  const { unread } = useNotifications();
+  const [recent, setRecent] = useState<Order[]>([]);
+  const [available, setAvailable] = useState<Vegetable[]>([]);
 
   const load = useCallback(() => {
     orderService
       .mySummary()
-      .then(setSummary)
+      .then((s) => setRecent(s.recentOrders))
       .catch(() => undefined);
   }, []);
 
   useEffect(() => {
     load();
+    vegetableService
+      .list({ active: true, pageSize: 6 })
+      .then((res) => setAvailable(res.items))
+      .catch(() => undefined);
   }, [load]);
 
-  // Live refresh when any of the customer's orders change status.
   useCustomerOrderEvents(
     useCallback(
-      (order: Order) => {
-        toast.info(`Order ${order.orderNumber} is now ${order.status.replace(/_/g, ' ')}`);
+      (o: Order) => {
+        toast.info(`Order ${o.orderNumber} is now ${o.status.replace(/_/g, ' ')}`);
         load();
       },
       [load],
     ),
   );
 
+  const initials = user?.name
+    ? user.name.split(' ').map((p) => p[0]).slice(0, 2).join('')
+    : 'U';
+
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold">Good day, {user?.name?.split(' ')[0]} 👋</h1>
-        <p className="text-muted-foreground">Here is what is fresh and what is on the way.</p>
+      {/* Greeting header */}
+      <div className="flex items-start justify-between">
+        <div>
+          <p className="text-sm text-muted-foreground">Good Morning,</p>
+          <h1 className="text-2xl font-bold">{user?.name?.split(' ')[0]}!</h1>
+        </div>
+        <div className="flex items-center gap-2">
+          <Link
+            href="/notifications"
+            className="relative flex h-10 w-10 items-center justify-center rounded-full bg-secondary"
+          >
+            <Bell className="h-5 w-5" />
+            {unread > 0 && (
+              <span className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-bold text-destructive-foreground">
+                {unread > 9 ? '9+' : unread}
+              </span>
+            )}
+          </Link>
+          <Link href="/profile">
+            <Avatar className="h-10 w-10">
+              <AvatarFallback>{initials}</AvatarFallback>
+            </Avatar>
+          </Link>
+        </div>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-3">
-        <StatCard label="Total orders" value={summary.totalOrders} />
-        <StatCard label="Active orders" value={summary.activeOrders} />
-        <Card>
-          <CardContent className="flex flex-col gap-2 p-5">
-            <p className="text-sm text-muted-foreground">Quick order</p>
-            <div className="flex gap-2">
-              <Link href="/catalog" className="flex-1">
-                <Button variant="outline" size="sm" className="w-full">
-                  <ShoppingBasket className="h-4 w-4" /> Browse
-                </Button>
-              </Link>
-              <Link href="/order/voice">
-                <Button variant="outline" size="icon">
-                  <Mic className="h-4 w-4" />
-                </Button>
-              </Link>
-              <Link href="/order/photo">
-                <Button variant="outline" size="icon">
-                  <Camera className="h-4 w-4" />
-                </Button>
-              </Link>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+      {/* Search */}
+      <Link
+        href="/catalog"
+        className="flex items-center gap-2 rounded-xl border bg-secondary/40 px-4 py-3 text-sm text-muted-foreground"
+      >
+        <Search className="h-4 w-4" /> Search fresh vegetables…
+      </Link>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Recent orders</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-2">
-          {summary.recentOrders.length === 0 ? (
+      {/* Quick order modes */}
+      <div className="grid grid-cols-3 gap-3">
+        {[
+          { icon: Search, label: 'Browse', href: '/catalog' },
+          { icon: Mic, label: 'Voice', href: '/order/voice' },
+          { icon: Camera, label: 'Photo', href: '/order/photo' },
+        ].map((m) => (
+          <Link key={m.label} href={m.href}>
+            <Card className="transition-shadow hover:shadow-md">
+              <CardContent className="flex flex-col items-center gap-1.5 p-3">
+                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10 text-primary">
+                  <m.icon className="h-5 w-5" />
+                </div>
+                <span className="text-xs font-medium">{m.label}</span>
+              </CardContent>
+            </Card>
+          </Link>
+        ))}
+        </div>
+
+      {/* Available */}
+      <section>
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="font-semibold">Available</h2>
+          <Link href="/catalog" className="flex items-center text-xs font-medium text-primary">
+            View all <ChevronRight className="h-3.5 w-3.5" />
+          </Link>
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          {available.slice(0, 4).map((v) => (
+            <VegetableCard key={v.id} vegetable={v} onAdd={(veg) => cart.add(veg)} />
+          ))}
+        </div>
+      </section>
+
+      {/* Recent orders */}
+      <section>
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="font-semibold">Recent Orders</h2>
+          <Link href="/orders" className="flex items-center text-xs font-medium text-primary">
+            View all <ChevronRight className="h-3.5 w-3.5" />
+          </Link>
+        </div>
+        <div className="space-y-2">
+          {recent.length === 0 ? (
             <p className="text-sm text-muted-foreground">No orders yet — place your first one!</p>
           ) : (
-            summary.recentOrders.map((o) => (
-              <Link
-                key={o.id}
-                href={`/orders/${o.id}`}
-                className="flex items-center justify-between rounded-lg border p-3 transition-colors hover:bg-accent"
-              >
-                <div>
-                  <p className="font-medium">{o.orderNumber}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {o.type} · {formatDateTime(o.createdAt)}
-                  </p>
-                </div>
-                <div className="flex items-center gap-3">
-                  <span className="text-sm font-semibold">{formatCurrency(o.total)}</span>
-                  <OrderStatusBadge status={o.status} />
-                </div>
+            recent.map((o) => (
+              <Link key={o.id} href={`/orders/${o.id}`}>
+                <Card className="transition-colors hover:bg-accent">
+                  <CardContent className="flex items-center justify-between p-3">
+                    <div>
+                      <p className="text-sm font-medium">{o.orderNumber}</p>
+                      <p className="text-xs text-muted-foreground">{formatDateTime(o.createdAt)}</p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      {o.total !== '0' && o.total !== '0.00' && (
+                        <span className="text-sm font-semibold">{formatCurrency(o.total)}</span>
+                      )}
+                      <OrderStatusBadge status={o.status} />
+                    </div>
+                  </CardContent>
+                </Card>
               </Link>
             ))
           )}
-        </CardContent>
-      </Card>
+        </div>
+      </section>
     </div>
-  );
-}
-
-function StatCard({ label, value }: { label: string; value: number }) {
-  return (
-    <Card>
-      <CardContent className="p-5">
-        <p className="text-sm text-muted-foreground">{label}</p>
-        <p className="text-3xl font-bold">{value}</p>
-      </CardContent>
-    </Card>
   );
 }

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ImagePlus, Loader2, Pencil, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
-import { AppShell } from '@/components/app-shell';
+import { AdminShell } from '@/components/admin-shell';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -26,9 +26,9 @@ const CATEGORIES: VegetableCategory[] = ['LEAFY', 'ROOT', 'FRUIT', 'HERB', 'OTHE
 
 export default function InventoryPage() {
   return (
-    <AppShell roles={['ADMIN', 'STAFF']}>
+    <AdminShell title="Vegetable Management">
       <Inventory />
-    </AppShell>
+    </AdminShell>
   );
 }
 
@@ -71,11 +71,11 @@ function Inventory() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold">Vegetable Management</h1>
+        <h2 className="text-sm font-semibold text-muted-foreground">All Vegetables</h2>
         <Dialog open={open} onOpenChange={setOpen}>
           <DialogTrigger asChild>
             <Button onClick={() => setEditing(null)}>
-              <Plus className="h-4 w-4" /> Add vegetable
+              <Plus className="h-4 w-4" /> Add New Vegetable
             </Button>
           </DialogTrigger>
           <DialogContent>

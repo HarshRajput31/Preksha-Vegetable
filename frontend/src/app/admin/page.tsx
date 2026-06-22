@@ -1,11 +1,15 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { Boxes, IndianRupee, ShoppingCart, Users } from 'lucide-react';
+import Link from 'next/link';
+import { Boxes, IndianRupee, Plus, ShoppingCart, UserPlus, Users } from 'lucide-react';
 import { toast } from 'sonner';
-import { AppShell } from '@/components/app-shell';
+import { AdminShell } from '@/components/admin-shell';
+import { StatCard } from '@/components/stat-card';
+import { LineChart } from '@/components/line-chart';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { useAdminOrderEvents } from '@/hooks/use-order-events';
 import { adminService, orderService } from '@/lib/services';
 import { formatCurrency, formatDateTime, statusLabel } from '@/lib/utils';
@@ -13,9 +17,9 @@ import type { DashboardStats, Order, User } from '@/lib/types';
 
 export default function AdminDashboardPage() {
   return (
-    <AppShell roles={['ADMIN', 'STAFF']}>
+    <AdminShell title="Admin Dashboard">
       <AdminDashboard />
-    </AppShell>
+    </AdminShell>
   );
 }
 
@@ -32,7 +36,6 @@ function AdminDashboard() {
 
   useEffect(() => {
     load();
-    // Seed the activity feed with the most recent orders so it isn't empty on load.
     orderService
       .list({ pageSize: 8 })
       .then((res) =>
@@ -48,7 +51,6 @@ function AdminDashboard() {
       .catch(() => undefined);
   }, [load]);
 
-  // Realtime activity feed: new orders + registrations push to admins instantly.
   useAdminOrderEvents({
     onNewOrder: useCallback(
       (o: Order) => {
@@ -59,52 +61,37 @@ function AdminDashboard() {
       [load],
     ),
     onNewCustomer: useCallback((u: Partial<User>) => {
-      setFeed((f) => [`New customer registered: ${u.name ?? u.email}`, ...f].slice(0, 12));
+      setFeed((f) => [`New customer: ${u.name ?? u.email}`, ...f].slice(0, 12));
     }, []),
   });
 
-  const maxDaily = Math.max(1, ...(stats?.dailyOrders.map((d) => d.count) ?? [1]));
+  const chartData = (stats?.dailyOrders ?? []).map((d) => ({
+    label: d.date,
+    value: d.count,
+  }));
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold">Admin Dashboard</h1>
-
+      {/* Stat cards */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat icon={ShoppingCart} label="Total Orders" value={String(stats?.totalOrders ?? '—')} />
-        <Stat
+        <StatCard icon={ShoppingCart} label="Total Orders" value={stats?.totalOrders ?? '—'} />
+        <StatCard
           icon={IndianRupee}
           label="Revenue"
           value={stats ? formatCurrency(stats.revenue) : '—'}
         />
-        <Stat icon={Boxes} label="Active Vegetables" value={String(stats?.activeVegetables ?? '—')} />
-        <Stat icon={Users} label="New Customers (30d)" value={String(stats?.newCustomers ?? '—')} />
+        <StatCard icon={Boxes} label="Vegetables" value={stats?.activeVegetables ?? '—'} trend="active" />
+        <StatCard icon={Users} label="New Customers" value={stats?.newCustomers ?? '—'} />
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
+      <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
+        {/* Daily orders line chart */}
         <Card>
           <CardHeader>
-            <CardTitle>Daily orders (30 days)</CardTitle>
+            <CardTitle className="text-base">Daily orders</CardTitle>
           </CardHeader>
           <CardContent>
-            {stats && stats.dailyOrders.length > 0 ? (
-              <div className="flex h-48 items-end gap-1">
-                {stats.dailyOrders.map((d) => (
-                  <div
-                    key={d.date}
-                    className="flex h-full flex-1 flex-col items-center justify-end gap-1"
-                    title={`${d.date}: ${d.count}`}
-                  >
-                    <span className="text-[10px] text-muted-foreground">{d.count}</span>
-                    <div
-                      className="w-full min-h-[4px] rounded-t bg-primary/80"
-                      style={{ height: `${Math.max(4, (d.count / maxDaily) * 100)}%` }}
-                    />
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="text-sm text-muted-foreground">No order data yet.</p>
-            )}
+            <LineChart data={chartData} className="text-foreground" />
             {stats && (
               <div className="mt-4 flex flex-wrap gap-2">
                 {Object.entries(stats.ordersByStatus).map(([s, n]) => (
@@ -117,9 +104,10 @@ function AdminDashboard() {
           </CardContent>
         </Card>
 
+        {/* Recent activity feed */}
         <Card>
           <CardHeader>
-            <CardTitle>Recent activity feed</CardTitle>
+            <CardTitle className="text-base">Recent Activity Feed</CardTitle>
           </CardHeader>
           <CardContent className="space-y-2">
             {feed.length === 0 ? (
@@ -128,7 +116,11 @@ function AdminDashboard() {
               </p>
             ) : (
               feed.map((line, i) => (
-                <div key={i} className="rounded-md border-l-2 border-primary bg-accent/40 px-3 py-2 text-sm">
+                <div
+                  key={i}
+                  className="flex items-start gap-2 rounded-md border-l-2 border-primary bg-accent/40 px-3 py-2 text-sm"
+                >
+                  <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-primary" />
                   {line}
                 </div>
               ))
@@ -137,44 +129,57 @@ function AdminDashboard() {
         </Card>
       </div>
 
-      {stats && stats.lowStock.length > 0 && (
+      {/* Quick actions */}
+      <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
+        {stats && stats.lowStock.length > 0 ? (
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Low stock alerts</CardTitle>
+            </CardHeader>
+            <CardContent className="flex flex-wrap gap-2">
+              {stats.lowStock.map((v) => (
+                <Badge key={v.id} variant="warning">
+                  {v.name}: {v.stockQty} left
+                </Badge>
+              ))}
+            </CardContent>
+          </Card>
+        ) : (
+          <div />
+        )}
+
         <Card>
           <CardHeader>
-            <CardTitle>Low stock alerts</CardTitle>
+            <CardTitle className="text-base">Quick Actions</CardTitle>
           </CardHeader>
-          <CardContent className="flex flex-wrap gap-2">
-            {stats.lowStock.map((v) => (
-              <Badge key={v.id} variant="warning">
-                {v.name}: {v.stockQty} left
-              </Badge>
-            ))}
+          <CardContent className="grid grid-cols-2 gap-3">
+            <Link href="/admin/inventory">
+              <Button variant="outline" className="h-auto w-full flex-col gap-1 py-4">
+                <Plus className="h-5 w-5" />
+                <span className="text-xs">Add Vegetable</span>
+              </Button>
+            </Link>
+            <Link href="/admin/orders">
+              <Button variant="outline" className="h-auto w-full flex-col gap-1 py-4">
+                <ShoppingCart className="h-5 w-5" />
+                <span className="text-xs">View Orders</span>
+              </Button>
+            </Link>
+            <Link href="/pos">
+              <Button variant="outline" className="h-auto w-full flex-col gap-1 py-4">
+                <IndianRupee className="h-5 w-5" />
+                <span className="text-xs">New Sale (POS)</span>
+              </Button>
+            </Link>
+            <Link href="/admin/customers">
+              <Button variant="outline" className="h-auto w-full flex-col gap-1 py-4">
+                <UserPlus className="h-5 w-5" />
+                <span className="text-xs">Customers</span>
+              </Button>
+            </Link>
           </CardContent>
         </Card>
-      )}
+      </div>
     </div>
-  );
-}
-
-function Stat({
-  icon: Icon,
-  label,
-  value,
-}: {
-  icon: React.ElementType;
-  label: string;
-  value: string;
-}) {
-  return (
-    <Card>
-      <CardContent className="flex items-center gap-4 p-5">
-        <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10 text-primary">
-          <Icon className="h-6 w-6" />
-        </div>
-        <div>
-          <p className="text-sm text-muted-foreground">{label}</p>
-          <p className="text-2xl font-bold">{value}</p>
-        </div>
-      </CardContent>
-    </Card>
   );
 }

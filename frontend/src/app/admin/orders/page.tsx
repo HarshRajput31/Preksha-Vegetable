@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Loader2, Mic, Camera, FileText } from 'lucide-react';
 import { toast } from 'sonner';
-import { AppShell } from '@/components/app-shell';
+import { AdminShell } from '@/components/admin-shell';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -30,9 +30,9 @@ const TYPE_ICON: Record<OrderType, React.ElementType> = {
 
 export default function AdminOrdersPage() {
   return (
-    <AppShell roles={['ADMIN', 'STAFF']}>
+    <AdminShell title="Order Management">
       <AdminOrders />
-    </AppShell>
+    </AdminShell>
   );
 }
 
@@ -84,7 +84,6 @@ function AdminOrders() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-bold">Order Management</h1>
       <div className="space-y-2">
         {orders.map((o) => {
           const Icon = TYPE_ICON[o.type];

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Loader2, Minus, Plus, Receipt, Search, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
-import { AppShell } from '@/components/app-shell';
+import { AdminShell } from '@/components/admin-shell';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -24,9 +24,9 @@ const TAX_RATE = 0.05;
 
 export default function POSPage() {
   return (
-    <AppShell roles={['ADMIN', 'STAFF']}>
+    <AdminShell title="POS Terminal">
       <POS />
-    </AppShell>
+    </AdminShell>
   );
 }
 
@@ -101,7 +101,7 @@ function POS() {
     <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
       <div className="space-y-4">
         <div className="flex items-center justify-between">
-          <h1 className="text-2xl font-bold">POS Terminal</h1>
+          <h2 className="text-sm font-semibold text-muted-foreground">Select products</h2>
           <div className="text-right text-sm">
             <p className="text-muted-foreground">Today</p>
             <p className="font-semibold">

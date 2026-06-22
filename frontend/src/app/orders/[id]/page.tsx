@@ -2,10 +2,11 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
-import { Loader2 } from 'lucide-react';
+import Link from 'next/link';
+import { ChevronLeft, Clock, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
-import { AppShell } from '@/components/app-shell';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { CustomerShell } from '@/components/customer-shell';
+import { Card, CardContent } from '@/components/ui/card';
 import { OrderStatusBadge } from '@/components/order-status-badge';
 import { OrderTimeline } from '@/components/order-timeline';
 import { useCustomerOrderEvents } from '@/hooks/use-order-events';
@@ -17,9 +18,9 @@ import type { Order } from '@/lib/types';
 
 export default function OrderDetailPage() {
   return (
-    <AppShell roles={['CUSTOMER', 'STAFF', 'ADMIN']}>
+    <CustomerShell>
       <OrderDetail />
-    </AppShell>
+    </CustomerShell>
   );
 }
 
@@ -40,7 +41,6 @@ function OrderDetail() {
     load();
   }, [load]);
 
-  // Live update this order when its status changes.
   useCustomerOrderEvents(
     useCallback(
       (updated: Order) => {
@@ -60,24 +60,41 @@ function OrderDetail() {
   if (!order) return <p className="text-muted-foreground">Order not found.</p>;
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
-      <div className="space-y-4">
-        <div className="flex items-center justify-between">
+    <div className="space-y-5">
+      <div className="flex items-center gap-2">
+        <Link href="/orders" className="rounded-full p-1 hover:bg-accent">
+          <ChevronLeft className="h-5 w-5" />
+        </Link>
+        <h1 className="text-xl font-bold">Order Tracking</h1>
+      </div>
+
+      <Card>
+        <CardContent className="flex items-center justify-between p-4">
           <div>
-            <h1 className="text-2xl font-bold">{order.orderNumber}</h1>
-            <p className="text-sm text-muted-foreground">
-              {order.type} order · {formatDateTime(order.createdAt)}
+            <p className="font-semibold">{order.orderNumber}</p>
+            <p className="text-xs text-muted-foreground">
+              {order.type} · {formatDateTime(order.createdAt)}
             </p>
           </div>
           <OrderStatusBadge status={order.status} />
-        </div>
+        </CardContent>
+      </Card>
 
-        {order.items.length > 0 && (
+      {/* Amazon-style timeline */}
+      <section>
+        <h2 className="mb-3 text-sm font-semibold text-muted-foreground">Amazon-style timeline</h2>
+        <Card>
+          <CardContent className="p-5">
+            <OrderTimeline tracking={order.tracking} current={order.status} />
+          </CardContent>
+        </Card>
+      </section>
+
+      {order.items.length > 0 && (
+        <section className="space-y-2">
+          <h2 className="text-sm font-semibold text-muted-foreground">Items</h2>
           <Card>
-            <CardHeader>
-              <CardTitle>Items</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-2">
+            <CardContent className="space-y-2 p-4">
               {order.items.map((it) => (
                 <div key={it.id} className="flex justify-between text-sm">
                   <span>
@@ -92,50 +109,38 @@ function OrderDetail() {
               </div>
             </CardContent>
           </Card>
-        )}
+        </section>
+      )}
 
-        {order.notes && (
-          <Card>
-            <CardHeader>
-              <CardTitle>Notes</CardTitle>
-            </CardHeader>
-            <CardContent className="text-sm text-muted-foreground">{order.notes}</CardContent>
-          </Card>
-        )}
+      {order.attachments.length > 0 && (
+        <section className="space-y-2">
+          <h2 className="text-sm font-semibold text-muted-foreground">Attachments</h2>
+          <div className="grid grid-cols-3 gap-2">
+            {order.attachments.map((a) =>
+              a.kind === 'IMAGE' ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  key={a.id}
+                  src={optimized(a.url, { width: 240, crop: 'fill' })}
+                  alt="attachment"
+                  loading="lazy"
+                  className="aspect-square w-full rounded-lg object-cover"
+                />
+              ) : (
+                <audio key={a.id} controls src={a.url} className="col-span-3 w-full" />
+              ),
+            )}
+          </div>
+        </section>
+      )}
 
-        {order.attachments.length > 0 && (
-          <Card>
-            <CardHeader>
-              <CardTitle>Attachments</CardTitle>
-            </CardHeader>
-            <CardContent className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-              {order.attachments.map((a) =>
-                a.kind === 'IMAGE' ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    key={a.id}
-                    src={optimized(a.url, { width: 320, crop: 'fill' })}
-                    alt="attachment"
-                    loading="lazy"
-                    className="aspect-square w-full rounded-lg object-cover"
-                  />
-                ) : (
-                  <audio key={a.id} controls src={a.url} className="col-span-full w-full" />
-                ),
-              )}
-            </CardContent>
-          </Card>
-        )}
-      </div>
-
-      <Card className="h-fit">
-        <CardHeader>
-          <CardTitle>Order tracking</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <OrderTimeline tracking={order.tracking} current={order.status} />
-        </CardContent>
-      </Card>
+      {order.deliveryAddress && (
+        <Card>
+          <CardContent className="flex items-center gap-2 p-4 text-sm text-muted-foreground">
+            <Clock className="h-4 w-4" /> Delivering to: {order.deliveryAddress}
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }
