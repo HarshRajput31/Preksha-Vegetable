@@ -7,8 +7,8 @@ import { AppShell } from '@/components/app-shell';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { useAdminOrderEvents } from '@/hooks/use-order-events';
-import { adminService } from '@/lib/services';
-import { formatCurrency, statusLabel } from '@/lib/utils';
+import { adminService, orderService } from '@/lib/services';
+import { formatCurrency, formatDateTime, statusLabel } from '@/lib/utils';
 import type { DashboardStats, Order, User } from '@/lib/types';
 
 export default function AdminDashboardPage() {
@@ -32,6 +32,20 @@ function AdminDashboard() {
 
   useEffect(() => {
     load();
+    // Seed the activity feed with the most recent orders so it isn't empty on load.
+    orderService
+      .list({ pageSize: 8 })
+      .then((res) =>
+        setFeed(
+          res.items.map(
+            (o) =>
+              `${o.type.charAt(0) + o.type.slice(1).toLowerCase()} order ${o.orderNumber} · ${formatDateTime(
+                o.createdAt,
+              )}`,
+          ),
+        ),
+      )
+      .catch(() => undefined);
   }, [load]);
 
   // Realtime activity feed: new orders + registrations push to admins instantly.
@@ -75,10 +89,15 @@ function AdminDashboard() {
             {stats && stats.dailyOrders.length > 0 ? (
               <div className="flex h-48 items-end gap-1">
                 {stats.dailyOrders.map((d) => (
-                  <div key={d.date} className="flex flex-1 flex-col items-center gap-1" title={`${d.date}: ${d.count}`}>
+                  <div
+                    key={d.date}
+                    className="flex h-full flex-1 flex-col items-center justify-end gap-1"
+                    title={`${d.date}: ${d.count}`}
+                  >
+                    <span className="text-[10px] text-muted-foreground">{d.count}</span>
                     <div
-                      className="w-full rounded-t bg-primary/80"
-                      style={{ height: `${(d.count / maxDaily) * 100}%` }}
+                      className="w-full min-h-[4px] rounded-t bg-primary/80"
+                      style={{ height: `${Math.max(4, (d.count / maxDaily) * 100)}%` }}
                     />
                   </div>
                 ))}
